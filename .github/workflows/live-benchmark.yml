@@ -1,0 +1,53 @@
+name: Live judge benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Judge provider
+        type: choice
+        options: [openai, anthropic]
+        required: true
+      model:
+        description: Exact provider model ID
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -e ".[openai,anthropic]"
+      - name: Run live judge on synthetic fixtures
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          MODEL: ${{ inputs.model }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -eu
+          if [ "$PROVIDER" = openai ]; then
+            test -n "$OPENAI_API_KEY" || { echo "Missing OPENAI_API_KEY"; exit 1; }
+          else
+            test -n "$ANTHROPIC_API_KEY" || { echo "Missing ANTHROPIC_API_KEY"; exit 1; }
+          fi
+          llm-eval run --rubric examples/rubrics/screening.json --data examples/data/gold.jsonl --client "$PROVIDER" --model "$MODEL" --repeats 3 --workers 1 --label live
+          llm-eval report runs/live.json --out runs/live.md
+          python -c 'from llm_eval_harness.models import RunResult; r=RunResult.load("runs/live.json"); assert len(r.runs)==120 and not r.error_runs, "Incomplete benchmark"'
+      - name: Upload benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-judge-results
+          path: |
+            runs/live.json
+            runs/live.md
+          if-no-files-found: warn
