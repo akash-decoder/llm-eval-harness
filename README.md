@@ -39,7 +39,19 @@ llm-eval run --rubric my_rubric.json --data my_cases.jsonl \
   --client anthropic --model <model-name> --repeats 3
 ```
 
-The hosted-provider adapters are covered by unit tests with fake clients and their keyword arguments were checked against the installed SDK signatures, but CI does not call the live APIs.
+The hosted-provider adapters are covered by unit tests with fake clients and their keyword arguments were checked against the installed SDK signatures. Regular CI remains offline.
+
+### Reproduce a live-model benchmark
+
+A separate [Live judge benchmark workflow](https://github.com/akash-decoder/llm-eval-harness/actions/workflows/live-benchmark.yml) runs a real OpenAI or Anthropic judge on the 40 existing synthetic fixtures with three repetitions (120 scheduled judgments, plus possible retries).
+
+1. In repository Settings → Secrets and variables → Actions, configure the chosen provider's API key as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. Never commit keys.
+2. Open the workflow, choose Run workflow, select the provider and enter an exact model ID supported by the adapter.
+3. Download the `live-judge-results` artifact containing raw run JSON and the Markdown report. Review errors, agreement, bias and stability. Incomplete runs fail the workflow.
+
+The workflow is manual because live calls can incur API charges. No live model results are claimed until a run completes. Running a real model on synthetic fixtures tests the provider integration and fixture-level behavior; it is **not** a real-world or independently human-labeled benchmark.
+
+For a real-world calibration study, use consented or appropriately licensed, de-identified recorded outputs, define the rubric and sampling strategy before scoring, collect independent human ratings and adjudicate disagreements. Run the same CLI against that labeled JSONL locally, record the exact model, rubric version, sampling and error rates, and publish only permitted aggregate results. Keep a held-out set for validation; report agreement and uncertainty rather than inferring fairness from a small sample.
 
 ## The four checks
 
