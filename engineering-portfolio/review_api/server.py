@@ -1,4 +1,5 @@
 """Local engineering findings API (standard library only)."""
+
 import hmac
 import json
 import os
@@ -10,10 +11,12 @@ from urllib.parse import urlsplit
 MAX_BODY = 16384
 SEVERITIES = {"critical", "high", "medium", "low"}
 
+
 def connect(path):
     db = sqlite3.connect(path, timeout=5)
     db.row_factory = sqlite3.Row
     return db
+
 
 def initialize(path):
     with closing(connect(path)) as db, db:
@@ -22,26 +25,33 @@ def initialize(path):
             artifact TEXT NOT NULL, evidence TEXT NOT NULL,
             recommendation TEXT NOT NULL)""")
 
+
 def validate(payload):
     fields = {"severity", "artifact", "evidence", "recommendation"}
     if not isinstance(payload, dict) or set(payload) != fields:
         raise ValueError("Exactly severity, artifact, evidence and recommendation are required")
-    for key, value in payload.items():
+    for value in payload.values():
         if not isinstance(value, str) or not value.strip() or len(value) > 2000:
             raise ValueError("Each field must be a nonempty string of at most 2000 characters")
     if payload["severity"] not in SEVERITIES:
         raise ValueError("Invalid severity")
     return tuple(payload[k].strip() for k in ("severity", "artifact", "evidence", "recommendation"))
 
+
 def insert(path, payload):
     values = validate(payload)
     with closing(connect(path)) as db, db:
-        cursor = db.execute("INSERT INTO findings(severity,artifact,evidence,recommendation) VALUES (?,?,?,?)", values)
+        cursor = db.execute(
+            "INSERT INTO findings(severity,artifact,evidence,recommendation) VALUES (?,?,?,?)",
+            values,
+        )
         return dict(db.execute("SELECT * FROM findings WHERE id=?", (cursor.lastrowid,)).fetchone())
+
 
 def list_findings(path):
     with closing(connect(path)) as db:
         return [dict(r) for r in db.execute("SELECT * FROM findings ORDER BY id DESC LIMIT 100")]
+
 
 def handler(path, token):
     class Handler(BaseHTTPRequestHandler):
@@ -102,7 +112,9 @@ def handler(path, token):
         def setup(self):
             super().setup()
             self.connection.settimeout(5)
+
     return Handler
+
 
 def main():
     token = os.environ.get("REVIEW_API_TOKEN", "")
@@ -113,6 +125,7 @@ def main():
     with ThreadingHTTPServer(("127.0.0.1", 8080), handler(path, token)) as server:
         print("Listening on http://127.0.0.1:8080")
         server.serve_forever()
+
 
 if __name__ == "__main__":
     main()
