@@ -15,6 +15,10 @@ It depends only on `pydantic`. Providers plug in through one method, `complete(s
 
 It was built to evaluate a resume-screening agent, but nothing in the harness is specific to recruiting. A case is a JSON input, an output, and optionally human scores.
 
+## Start with the offline example
+
+The [paired regression example](#4-regression-between-versions) shows why a reliable judge needs separate evidence and instruction checks: requirement coverage stayed near 5/5, while evidence grounding fell from 4.97 to 4.03 on 40 paired synthetic fixtures. This uses the offline rule-based grader, not a benchmark of live model quality. The optional live workflow below requires a provider API key.
+
 ## Quick start
 
 ```bash
