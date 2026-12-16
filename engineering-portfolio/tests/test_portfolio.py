@@ -4,16 +4,20 @@ import sqlite3
 import tempfile
 import threading
 import unittest
-from pathlib import Path
-from urllib.request import Request, urlopen
-from urllib.error import HTTPError
 from http.server import ThreadingHTTPServer
-from review_api.server import initialize, insert, list_findings, handler
-from migration_lab.demo import seed, snapshot, upgrade, downgrade
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
 from artifact_qa.check import review
+from migration_lab.demo import downgrade, seed, snapshot, upgrade
+from review_api.server import handler, initialize, insert, list_findings
 
 ROOT = Path(__file__).resolve().parents[1]
-FINDING = dict(severity="high", artifact="plan", evidence="missing rollback", recommendation="add rollback")
+FINDING = dict(
+    severity="high", artifact="plan", evidence="missing rollback", recommendation="add rollback"
+)
+
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
@@ -42,13 +46,16 @@ class ApiTests(unittest.TestCase):
             urlopen(url, timeout=3)
         self.assertEqual(error.exception.code, 401)
         headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
-        with urlopen(Request(url, data=json.dumps(FINDING).encode(), headers=headers), timeout=3) as response:
+        with urlopen(
+            Request(url, data=json.dumps(FINDING).encode(), headers=headers), timeout=3
+        ) as response:
             self.assertEqual(response.status, 201)
         with urlopen(Request(url, headers=headers), timeout=3) as response:
             self.assertEqual(len(json.load(response)["items"]), 1)
         with self.assertRaises(HTTPError) as error:
             urlopen(Request(url, data=b"{}", headers=headers), timeout=3)
         self.assertEqual(error.exception.code, 400)
+
 
 class MigrationTests(unittest.TestCase):
     def setUp(self):
@@ -61,11 +68,16 @@ class MigrationTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             upgrade(self.db, inject_failure=True)
         self.assertEqual(snapshot(self.db), self.before)
-        self.assertEqual([r[1] for r in self.db.execute("PRAGMA table_info(customers)")], ["id", "name"])
+        self.assertEqual(
+            [r[1] for r in self.db.execute("PRAGMA table_info(customers)")], ["id", "name"]
+        )
 
     def test_round_trip(self):
         upgrade(self.db)
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM customers WHERE display_name=name").fetchone()[0], 2)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM customers WHERE display_name=name").fetchone()[0],
+            2,
+        )
         downgrade(self.db)
         self.assertEqual(snapshot(self.db), self.before)
 
@@ -75,18 +87,26 @@ class MigrationTests(unittest.TestCase):
             self.db.execute("UPDATE customers SET display_name='changed' WHERE id=1")
         with self.assertRaises(RuntimeError):
             downgrade(self.db)
-        self.assertEqual(self.db.execute("SELECT display_name FROM customers WHERE id=1").fetchone()[0], "changed")
+        self.assertEqual(
+            self.db.execute("SELECT display_name FROM customers WHERE id=1").fetchone()[0],
+            "changed",
+        )
+
 
 class ArtifactTests(unittest.TestCase):
     def test_flawed_and_corrected(self):
         with (ROOT / "artifact_qa/flawed.csv").open() as file:
-            self.assertEqual({f["rule"] for f in review(file)}, {"request_total","storage_units","under_capacity"})
+            self.assertEqual(
+                {f["rule"] for f in review(file)},
+                {"request_total", "storage_units", "under_capacity"},
+            )
         with (ROOT / "artifact_qa/capacity.csv").open() as file:
             self.assertEqual(review(file), [])
 
     def test_malformed(self):
         with self.assertRaises(ValueError):
             review(io.StringIO("wrong,header\n1,2\n"))
+
 
 if __name__ == "__main__":
     unittest.main()
